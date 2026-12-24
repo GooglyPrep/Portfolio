@@ -9,8 +9,6 @@ interface HeaderProps {
   activeTheme: ThemeKey;
   onSelectTheme: (theme: ThemeKey) => void;
   onToggleTheme: () => void;
-  onOpenDashboard: () => void;
-  unreadCount: number;
 }
 
 const NAV_ITEMS = [
@@ -27,8 +25,6 @@ export function Header({
   activeTheme,
   onSelectTheme,
   onToggleTheme,
-  onOpenDashboard,
-  unreadCount,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -169,14 +165,6 @@ export function Header({
             className="h-10 w-10 inline-flex items-center justify-center rounded-lg border theme-border text-zinc-700 dark:text-zinc-300 hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500 cursor-pointer shrink-0"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenDashboard}
-            className="h-10 px-4 rounded-lg text-sm font-medium accent-bg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500 cursor-pointer"
-          >
-            {unreadCount > 0 ? `Dashboard (${unreadCount})` : 'Dashboard'}
           </button>
 
           <button

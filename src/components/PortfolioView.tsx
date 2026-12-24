@@ -10,9 +10,9 @@ import {
   MapPin,
   Send,
 } from 'lucide-react';
-import { ContactMessage, GalleryItem, PortfolioData, ProjectItem } from '../types/portfolio';
+import { GalleryItem, PortfolioData, ProjectItem } from '../types/portfolio';
 import { downloadResumePdf } from '../utils/resumePdf';
-import { generateId, sanitizeUrl } from '../utils/storage';
+import { sanitizeUrl } from '../utils/storage';
 import { GalleryLightbox } from './GalleryLightbox';
 import { ProjectModal } from './ProjectModal';
 import { ResilientImage } from './ResilientImage';
@@ -22,8 +22,13 @@ interface PortfolioViewProps {
   data: PortfolioData;
   isDark: boolean;
   onToggleTheme: () => void;
-  onOpenDashboard: () => void;
-  onSubmitMessage: (message: ContactMessage) => void;
+  onOpenAdmin: () => void;
+  onSubmitMessage: (input: {
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+  }) => Promise<void>;
   onNotify: (text: string) => void;
 }
 
@@ -31,7 +36,7 @@ export function PortfolioView({
   data,
   isDark,
   onToggleTheme,
-  onOpenDashboard,
+  onOpenAdmin,
   onSubmitMessage,
   onNotify,
 }: PortfolioViewProps) {
@@ -83,6 +88,7 @@ export function PortfolioView({
   const [formMessage, setFormMessage] = useState('');
   const [formError, setFormError] = useState('');
   const [formSent, setFormSent] = useState(false);
+  const [formSubmitting, setFormSubmitting] = useState(false);
 
   const filteredProjects = useMemo(() => {
     if (activeCategory === 'All') return projects;
@@ -109,7 +115,7 @@ export function PortfolioView({
     }
   };
 
-  const handleContactSubmit = (e: FormEvent) => {
+  const handleContactSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const name = formName.trim();
     const email = formEmail.trim();
@@ -126,21 +132,27 @@ export function PortfolioView({
     }
 
     setFormError('');
-    onSubmitMessage({
-      id: generateId('msg'),
-      name,
-      email,
-      subject: subject || 'Portfolio inquiry',
-      message,
-      createdAt: new Date().toISOString(),
-      read: false,
-    });
-    setFormName('');
-    setFormEmail('');
-    setFormSubject('');
-    setFormMessage('');
-    setFormSent(true);
-    onNotify('Message sent and saved to your Dashboard inbox');
+    setFormSubmitting(true);
+    try {
+      await onSubmitMessage({
+        name,
+        email,
+        subject: subject || 'Portfolio inquiry',
+        message,
+      });
+      setFormName('');
+      setFormEmail('');
+      setFormSubject('');
+      setFormMessage('');
+      setFormSent(true);
+      onNotify('Message sent successfully');
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Unable to send your message right now.'
+      );
+    } finally {
+      setFormSubmitting(false);
+    }
   };
 
   return (
@@ -330,15 +342,8 @@ export function PortfolioView({
           {filteredProjects.length === 0 ? (
             <div className="py-16 text-center rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700">
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                No projects match this category yet.
+                No programs match this category yet.
               </p>
-              <button
-                type="button"
-                onClick={onOpenDashboard}
-                className="mt-4 px-4 py-2 rounded-lg text-sm font-medium accent-bg transition-colors cursor-pointer"
-              >
-                Add a project in Dashboard
-              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-11">
@@ -497,13 +502,6 @@ export function PortfolioView({
                   Inside the classroom, workshops, and keynote stage
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={onOpenDashboard}
-                className="text-xs font-medium accent-text hover:underline self-start sm:self-auto cursor-pointer whitespace-nowrap"
-              >
-                Upload or edit photos in Dashboard
-              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -922,7 +920,7 @@ export function PortfolioView({
                   Let’s discuss training programs, mentoring, or leadership roles
                 </h2>
                 <p className="text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Send a note using the form—every submission lands directly in the Dashboard inbox—or connect via email, phone, and social profiles.
+                  Send a note using the form below, or connect directly via email, phone, and social profiles.
                 </p>
               </div>
 
@@ -1013,7 +1011,7 @@ export function PortfolioView({
                       Message received
                     </h3>
                     <p className="text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
-                      Thank you for reaching out. Your message has been saved to the portfolio Dashboard inbox.
+                      Thank you for reaching out. Your message has been sent directly to {profile.fullName}.
                     </p>
                     <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                       <button
@@ -1022,13 +1020,6 @@ export function PortfolioView({
                         className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                       >
                         Send another message
-                      </button>
-                      <button
-                        type="button"
-                        onClick={onOpenDashboard}
-                        className="px-4 py-2 rounded-lg text-sm font-medium accent-bg transition-colors cursor-pointer"
-                      >
-                        View in Dashboard
                       </button>
                     </div>
                   </div>
@@ -1115,10 +1106,11 @@ export function PortfolioView({
                     <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-medium accent-bg transition-colors duration-150 cursor-pointer"
+                        disabled={formSubmitting}
+                        className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-medium accent-bg transition-colors duration-150 disabled:opacity-60 cursor-pointer"
                       >
                         <Send className="w-4 h-4" />
-                        <span>Send Message</span>
+                        <span>{formSubmitting ? 'Sending...' : 'Send Message'}</span>
                       </button>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         Or email directly at {profile.email}
@@ -1164,10 +1156,10 @@ export function PortfolioView({
             </button>
             <button
               type="button"
-              onClick={onOpenDashboard}
-              className="hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+              onClick={onOpenAdmin}
+              className="text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors cursor-pointer"
             >
-              Edit in Dashboard
+              Admin
             </button>
           </div>
         </div>

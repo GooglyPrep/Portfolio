@@ -1,4 +1,4 @@
-import { ChangeEvent, useRef, useState } from 'react';
+import { FormEvent, ChangeEvent, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -10,9 +10,11 @@ import {
   Inbox,
   LayoutDashboard,
   Link2,
+  LogOut,
   MessageSquareQuote,
   Moon,
   RotateCcw,
+  ShieldCheck,
   Sun,
   Upload,
   User,
@@ -51,6 +53,8 @@ interface DashboardViewProps {
   messages: ContactMessage[];
   isDark: boolean;
   activeTheme: ThemeKey;
+  saveStatus: 'saved' | 'saving' | 'error';
+  envManaged: boolean;
   onSelectTheme: (theme: ThemeKey) => void;
   onToggleTheme: () => void;
   onChangeData: (next: PortfolioData) => void;
@@ -58,6 +62,8 @@ interface DashboardViewProps {
   onToggleMessageRead: (id: string) => void;
   onDeleteMessage: (id: string) => void;
   onClearMessages: () => void;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  onSignOut: () => void;
   onBackToSite: () => void;
   onNotify: (msg: string) => void;
 }
@@ -75,6 +81,8 @@ export function DashboardView({
   messages,
   isDark,
   activeTheme,
+  saveStatus,
+  envManaged,
   onSelectTheme,
   onToggleTheme,
   onChangeData,
@@ -82,14 +90,43 @@ export function DashboardView({
   onToggleMessageRead,
   onDeleteMessage,
   onClearMessages,
+  onChangePassword,
+  onSignOut,
   onBackToSite,
   onNotify,
 }: DashboardViewProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [pwSubmitting, setPwSubmitting] = useState(false);
+  const [pwMessage, setPwMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const unreadCount = messages.filter((m) => !m.read).length;
+
+  const handlePasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwMessage(null);
+    if (newPw.length < 8) {
+      setPwMessage({ kind: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+    setPwSubmitting(true);
+    try {
+      await onChangePassword(currentPw, newPw);
+      setCurrentPw('');
+      setNewPw('');
+      setPwMessage({ kind: 'ok', text: 'Admin password updated successfully.' });
+    } catch (err) {
+      setPwMessage({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not update password.',
+      });
+    } finally {
+      setPwSubmitting(false);
+    }
+  };
 
   const navItems: { key: TabKey; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { key: 'overview', label: 'Overview & Theme', icon: LayoutDashboard },
@@ -193,25 +230,38 @@ export function DashboardView({
           })}
         </nav>
 
-        <div className="hidden lg:block p-4 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-          All edits save automatically to this browser. Use Export Backup in Overview to keep a JSON copy.
+        <div className="hidden lg:block p-4 border-t border-zinc-200 dark:border-zinc-800 space-y-3 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          <p>
+            Signed in as Admin. All changes publish directly to the shared portfolio for students and recruiters.
+          </p>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="w-full inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg text-xs font-medium border theme-border text-zinc-700 dark:text-zinc-300 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 h-16 px-5 sm:px-8 bg-white/90 dark:bg-[#0E0E11]/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex items-center gap-3">
             <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              Dashboard
+              Admin Console
               <span aria-hidden="true"> / </span>
               <span className="text-zinc-950 dark:text-zinc-50 font-semibold">
                 {activeNav.label}
               </span>
             </p>
+            <span className="hidden sm:inline text-xs font-mono text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+              · {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save failed' : 'Published'}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onToggleTheme}
@@ -230,6 +280,14 @@ export function DashboardView({
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-medium border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 whitespace-nowrap cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
         </header>
@@ -455,6 +513,74 @@ export function DashboardView({
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* Admin Access & Password */}
+              <div className="p-6 rounded-xl bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg accent-soft flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4 accent-text" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="font-display text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                      Admin Security
+                    </h2>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      {envManaged
+                        ? 'Admin login is currently enforced by the ADMIN_PASSCODE secret on the server. Update it in Settings → Secrets to change it.'
+                        : 'Only visitors who sign in at /admin can edit your portfolio or view messages. Your password is stored as a salted hash on the server.'}
+                    </p>
+                  </div>
+                </div>
+
+                {!envManaged && (
+                  <form onSubmit={handlePasswordSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                    <div>
+                      <label className={labelClass}>Current Password</label>
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        value={currentPw}
+                        onChange={(e) => setCurrentPw(e.target.value)}
+                        placeholder="Current password"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>New Password (min 8 chars)</label>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        value={newPw}
+                        onChange={(e) => setNewPw(e.target.value)}
+                        placeholder="New password"
+                        className={inputClass}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={pwSubmitting}
+                      className="h-10 px-4 rounded-lg text-sm font-medium accent-bg disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                    >
+                      {pwSubmitting ? 'Updating...' : 'Update Password'}
+                    </button>
+                  </form>
+                )}
+
+                {pwMessage && (
+                  <p
+                    role={pwMessage.kind === 'error' ? 'alert' : 'status'}
+                    className={`text-sm font-medium ${
+                      pwMessage.kind === 'error'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
+                    }`}
+                  >
+                    {pwMessage.text}
+                  </p>
+                )}
               </div>
             </div>
           )}

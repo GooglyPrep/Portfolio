@@ -9,18 +9,80 @@ export const PRESET_STORAGE_KEY = 'rk_portfolio_preset';
 export function sanitizeUrl(url: string): string {
   const trimmed = (url || '').trim();
   if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
   if (
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('mailto:') ||
-    trimmed.startsWith('tel:') ||
-    trimmed.startsWith('/') ||
-    trimmed.startsWith('data:image/') ||
-    trimmed.startsWith('data:application/pdf')
+    lower.startsWith('javascript:') ||
+    lower.startsWith('vbscript:') ||
+    lower.startsWith('data:image/svg')
+  ) {
+    return '';
+  }
+  if (
+    lower.startsWith('https://') ||
+    lower.startsWith('http://') ||
+    lower.startsWith('mailto:') ||
+    lower.startsWith('tel:') ||
+    lower.startsWith('/') ||
+    lower.startsWith('data:image/jpeg') ||
+    lower.startsWith('data:image/png') ||
+    lower.startsWith('data:image/webp') ||
+    lower.startsWith('data:image/gif') ||
+    lower.startsWith('data:application/pdf')
   ) {
     return trimmed;
   }
+  if (lower.includes(':')) {
+    return '';
+  }
   return `https://${trimmed}`;
+}
+
+export function mergePortfolioData(parsed: Partial<PortfolioData> | null | undefined): PortfolioData {
+  if (!parsed || !parsed.profile || !Array.isArray(parsed.projects)) {
+    return DEFAULT_PORTFOLIO;
+  }
+  return {
+    profile: {
+      ...DEFAULT_PORTFOLIO.profile,
+      ...parsed.profile,
+      metrics: Array.isArray(parsed.profile.metrics)
+        ? parsed.profile.metrics
+        : DEFAULT_PORTFOLIO.profile.metrics,
+    },
+    socials: Array.isArray(parsed.socials) ? parsed.socials : DEFAULT_PORTFOLIO.socials,
+    projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_PORTFOLIO.projects,
+    gallery: Array.isArray(parsed.gallery) ? parsed.gallery : DEFAULT_PORTFOLIO.gallery,
+    skillGroups: Array.isArray(parsed.skillGroups)
+      ? parsed.skillGroups
+      : DEFAULT_PORTFOLIO.skillGroups,
+    testimonials: Array.isArray(parsed.testimonials)
+      ? parsed.testimonials
+      : DEFAULT_PORTFOLIO.testimonials,
+    appreciations: Array.isArray(parsed.appreciations)
+      ? parsed.appreciations
+      : DEFAULT_PORTFOLIO.appreciations,
+    resume: {
+      ...DEFAULT_PORTFOLIO.resume,
+      ...(parsed.resume || {}),
+      experiences: Array.isArray(parsed.resume?.experiences)
+        ? parsed.resume!.experiences
+        : DEFAULT_PORTFOLIO.resume.experiences,
+      education: Array.isArray(parsed.resume?.education)
+        ? parsed.resume!.education
+        : DEFAULT_PORTFOLIO.resume.education,
+      certifications: Array.isArray(parsed.resume?.certifications)
+        ? parsed.resume!.certifications
+        : DEFAULT_PORTFOLIO.resume.certifications,
+      partnerGroups: Array.isArray(parsed.resume?.partnerGroups)
+        ? parsed.resume!.partnerGroups
+        : DEFAULT_PORTFOLIO.resume.partnerGroups,
+      bundledPdfUrl:
+        parsed.resume?.bundledPdfUrl !== undefined
+          ? parsed.resume.bundledPdfUrl
+          : DEFAULT_PORTFOLIO.resume.bundledPdfUrl,
+      customPdf: parsed.resume?.customPdf ?? null,
+    },
+  };
 }
 
 export function loadPortfolioData(): PortfolioData {
@@ -28,51 +90,7 @@ export function loadPortfolioData(): PortfolioData {
     const raw = localStorage.getItem(PORTFOLIO_STORAGE_KEY);
     if (!raw) return DEFAULT_PORTFOLIO;
     const parsed = JSON.parse(raw) as Partial<PortfolioData>;
-    if (!parsed || !parsed.profile || !Array.isArray(parsed.projects)) {
-      return DEFAULT_PORTFOLIO;
-    }
-    return {
-      profile: {
-        ...DEFAULT_PORTFOLIO.profile,
-        ...parsed.profile,
-        metrics: Array.isArray(parsed.profile.metrics)
-          ? parsed.profile.metrics
-          : DEFAULT_PORTFOLIO.profile.metrics,
-      },
-      socials: Array.isArray(parsed.socials) ? parsed.socials : DEFAULT_PORTFOLIO.socials,
-      projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_PORTFOLIO.projects,
-      gallery: Array.isArray(parsed.gallery) ? parsed.gallery : DEFAULT_PORTFOLIO.gallery,
-      skillGroups: Array.isArray(parsed.skillGroups)
-        ? parsed.skillGroups
-        : DEFAULT_PORTFOLIO.skillGroups,
-      testimonials: Array.isArray(parsed.testimonials)
-        ? parsed.testimonials
-        : DEFAULT_PORTFOLIO.testimonials,
-      appreciations: Array.isArray(parsed.appreciations)
-        ? parsed.appreciations
-        : DEFAULT_PORTFOLIO.appreciations,
-      resume: {
-        ...DEFAULT_PORTFOLIO.resume,
-        ...(parsed.resume || {}),
-        experiences: Array.isArray(parsed.resume?.experiences)
-          ? parsed.resume!.experiences
-          : DEFAULT_PORTFOLIO.resume.experiences,
-        education: Array.isArray(parsed.resume?.education)
-          ? parsed.resume!.education
-          : DEFAULT_PORTFOLIO.resume.education,
-        certifications: Array.isArray(parsed.resume?.certifications)
-          ? parsed.resume!.certifications
-          : DEFAULT_PORTFOLIO.resume.certifications,
-        partnerGroups: Array.isArray(parsed.resume?.partnerGroups)
-          ? parsed.resume!.partnerGroups
-          : DEFAULT_PORTFOLIO.resume.partnerGroups,
-        bundledPdfUrl:
-          parsed.resume?.bundledPdfUrl !== undefined
-            ? parsed.resume.bundledPdfUrl
-            : DEFAULT_PORTFOLIO.resume.bundledPdfUrl,
-        customPdf: parsed.resume?.customPdf ?? null,
-      },
-    };
+    return mergePortfolioData(parsed);
   } catch {
     return DEFAULT_PORTFOLIO;
   }
